@@ -137,7 +137,8 @@ h1{font:600 clamp(32px,4.4vw,48px)/1.05 Literata,Georgia,serif;letter-spacing:-.
             <div><dt>Dièses</dt><dd>fa do sol ré la mi si : dernier dièse + ½ ton = tonique majeure</dd></div>
             <div><dt>Bémols</dt><dd>si mi la ré sol do fa : avant-dernier bémol = tonique majeure ; un seul bémol, Fa</dd></div>
             <div><dt>Mineur relatif</dt><dd>3 demi-tons sous la tonique majeure</dd></div>
-            <div><dt>Sensible</dt><dd>en mineur, la 7e note est haussée par une altération accidentelle ; sans elle, c’est le majeur</dd></div>
+            <div><dt>Sensible</dt><dd>en mineur, la 7e note est souvent haussée par une altération, mais pas toujours ; une altération peut aussi être une simple note de passage</dd></div>
+            <div><dt>Accord et note finale</dt><dd>sans sensible, l’accord de tonique que dessine la mélodie et la note finale tranchent</dd></div>
             <div><dt>Armures baroques</dt><dd>en mineur, souvent un bémol de moins : la 6e note reçoit son bémol dans le texte</dd></div>
           </dl>
         </div>
@@ -157,9 +158,11 @@ const CLEFS={
   fa:{name:'Clé de fa',bottom:18,sh:[6,3,7,4,1,5,2],fl:[2,5,1,4,0,3,-1]},
   ut4:{name:'Clé d’ut 4e ligne',bottom:22,sh:[2,6,3,7,4,8,5],fl:[5,8,4,7,3,6,2]},
   sol:{name:'Clé de sol',bottom:30,sh:[8,5,9,6,3,7,4],fl:[4,7,3,6,2,5,1]}};
-/* degré, octave, sensible haussée */
-const PM=[[[5,-1],[1,0],[2,0],[3,0]],[[1,0],[3,0],[5,0],[3,0]],[[3,0],[2,0],[7,-1],[1,0]],[[5,0],[4,0],[3,0],[1,0]],[[1,0],[7,-1],[1,0],[5,0]],[[3,0],[5,0],[1,1],[5,0]]];
-const Pm=[[[5,-1],[7,-1,1],[1,0],[3,0]],[[1,0],[7,-1,1],[1,0],[5,0]],[[3,0],[2,0],[7,-1,1],[1,0]],[[5,0],[3,0],[7,-1,1],[1,0]],[[1,0],[3,0],[2,0],[7,-1,1]],[[5,-1],[1,0],[7,-1,1],[1,0]]];
+/* degré, octave, note haussée ; chaque mélodie s’appuie sur l’accord de tonique et finit sur la tonique */
+const PM=[[[5,-1],[1,0],[3,0],[1,0]],[[1,0],[3,0],[5,0],[1,1]],[[3,0],[2,0],[7,-1],[1,0]],[[5,0],[4,0],[3,0],[1,0]],[[5,-1],[7,-1],[2,0],[1,0]],[[3,0],[5,0],[3,0],[1,0]]];
+const PMc=[[[3,0],[4,0,1],[5,0],[1,0]],[[1,0],[3,0],[4,0,1],[5,0]]];
+const Pm=[[[5,-1],[3,0],[7,-1,1],[1,0]],[[1,0],[3,0],[7,-1,1],[1,0]],[[3,0],[2,0],[7,-1,1],[1,0]],[[5,0],[3,0],[7,-1,1],[1,0]],[[5,-1],[1,0],[7,-1,1],[1,0]]];
+const Pn=[[[1,0],[3,0],[5,0],[1,1]],[[5,-1],[1,0],[3,0],[1,0]],[[5,0],[3,0],[2,0],[1,0]],[[3,0],[5,0],[3,0],[1,0]]];
 const PB=[[[5,-1],[6,-1],[7,-1,1],[1,0]],[[1,0],[6,0],[5,0],[7,-1,1]],[[3,0],[6,0],[5,0],[7,-1,1]]];
 const OPTS=[
   ['clef','Clé',[['fa','Fa'],['ut4','Ut 4e'],['sol','Sol']]],
@@ -202,7 +205,7 @@ function genKey(){let k;do{k={a:rnd(2*cfg.lim+1)-cfg.lim,m:cfg.mode==='M'?'M':(M
 const canBar=k=>cfg.indice==='mel'&&cfg.baroque&&cfg.mode!=='M'&&k.m==='m'&&k.a<=-1&&k.a>=-4;
 function buildMel(k,d,pat){
   const t=ton(k),li=LET.indexOf(t[0]),b=CLEFS[cfg.clef].bottom;
-  const raw=pat.map(([deg,oc,r])=>{const l=LET[(li+deg-1)%7];return {off:deg-1+7*oc,letter:l,alt:sigAlt(l,k.a)+(r?1:0),deg,lt:!!r}});
+  const raw=pat.map(([deg,oc,r])=>{const l=LET[(li+deg-1)%7];return {off:deg-1+7*oc,letter:l,alt:sigAlt(l,k.a)+(r?1:0),deg,lt:!!r&&deg===7,chrom:!!r&&deg!==7}});
   const mn=Math.min(...raw.map(x=>x.off)),mx=Math.max(...raw.map(x=>x.off)),c=[];
   for(let oc=0;oc<9;oc++){const ts=li+7*oc-b;if(ts+mn>=-3&&ts+mx<=11)c.push(ts)}
   c.sort((x,y)=>Math.abs(x+(mn+mx)/2-4)-Math.abs(y+(mn+mx)/2-4));
@@ -210,7 +213,7 @@ function buildMel(k,d,pat){
   return raw.map(x=>{const step=ts+x.off,key=x.letter+step,was=key in st?st[key]:sigAlt(x.letter,d);let acc=null;if(x.alt!==was){acc=x.alt;st[key]=x.alt}return {...x,step,acc}})}
 function makeQ(k,bar,pi){
   if(cfg.indice==='ton')return {k,d:k.a,bar:false,notes:[{step:stepFor(ton(k)),acc:null}]};
-  const d=bar?k.a+1:k.a,P=bar?PB:k.m==='M'?PM:Pm;
+  const d=bar?k.a+1:k.a,P=pi!=null?Pm:bar?PB:k.m==='M'?(Math.random()<.3?PMc:PM):(Math.random()<.5?Pm:Pn);
   return {k,d,bar,notes:buildMel(k,d,P[pi??rnd(P.length)])}}
 function allKeys(){
   const o=[],mx=maxA();for(let a=-mx;a<=mx;a++)for(const m of cfg.mode==='M'?['M']:['M','m'])o.push({a,m});
@@ -234,10 +237,13 @@ function why(q){
   if(q.notes.length===1)return r+` Première note ${low(t)}${t.length>1?' (altérée par l’armure)':''} → ${kname(k)}.`;
   const lt=q.notes.find(n=>n.lt),ltn=lt?nn(lt.letter,lt.alt,lt.acc===0):'';
   if(q.bar){const six=q.notes.find(n=>n.deg===6);return `${r} Mais l’armure est baroque : ${kname(k)} s’écrivait souvent avec un bémol de moins (aujourd’hui ${armTxt(k.a)}). Le ${nn(six.letter,six.alt)} ajouté et le ${ltn}, sensible de ${low(t)}, le montrent.`}
-  if(k.m==='m')return `${r} Le ${ltn}, absent de l’armure, est la sensible de ${low(t)} : ${kname(k)}.`;
   const li=LET.indexOf(t[0]),ch=[0,2,4].map(i=>{const l=LET[(li+i)%7];return nn(l,sigAlt(l,k.a))}).join('–');
-  const rm=MIN[k.a],lm=LET[(LET.indexOf(rm[0])+6)%7],sa=sigAlt(lm,k.a);
-  return `${r} Pas de ${nn(lm,sa+1,sa!==0)} (sensible de ${low(rm)} mineur), et la mélodie s’appuie sur ${ch} : ${kname(k)}.`}
+  const end=q.notes[q.notes.length-1].deg===1?` et finit sur ${low(t)}`:'';
+  if(k.m==='m'&&lt)return `${r} Le ${ltn}, absent de l’armure, est la sensible de ${low(t)} : ${kname(k)}.`;
+  if(k.m==='m')return `${r} Pas de sensible altérée ici : la mélodie s’appuie sur ${ch}${end}, l’accord de ${kname(k)}.`;
+  const chr=q.notes.find(n=>n.chrom),rm=MIN[k.a],lm=LET[(LET.indexOf(rm[0])+6)%7],sa=sigAlt(lm,k.a);
+  if(chr)return `${r} Le ${nn(chr.letter,chr.alt,chr.acc===0)} n’est pas la sensible de ${low(rm)} mineur (ce serait ${nn(lm,sa+1,sa!==0)}) : c’est une note de passage. La mélodie s’appuie sur ${ch}${end} : ${kname(k)}.`;
+  return `${r} La mélodie s’appuie sur ${ch}${end} : ${kname(k)}.`}
 
 /* dessin */
 const sharp=(x,y,s)=>{const t=.11*s,b=.23*s;return `<g fill="var(--ink)"><rect x="${x-.24*s}" y="${y-1.12*s}" width="${t}" height="${2.4*s}"/><rect x="${x+.14*s}" y="${y-1.32*s}" width="${t}" height="${2.4*s}"/><path d="M${x-.46*s} ${y-.3*s+b/2}L${x+.5*s} ${y-.56*s+b/2}L${x+.5*s} ${y-.56*s-b/2}L${x-.46*s} ${y-.3*s-b/2}ZM${x-.46*s} ${y+.56*s+b/2}L${x+.5*s} ${y+.3*s+b/2}L${x+.5*s} ${y+.3*s-b/2}L${x-.46*s} ${y+.56*s-b/2}Z"/></g>`};

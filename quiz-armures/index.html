@@ -208,7 +208,7 @@ function clearPause(show){paused=false;$('veil').hidden=true;$('pz').textContent
 /* questions */
 function stepFor(t){const li=LET.indexOf(t[0]),b=CLEFS[cfg.clef].bottom,o=[];for(let oc=0;oc<9;oc++){const s=li+7*oc-b;if(s>=-1&&s<=9)o.push(s)}return o[rnd(o.length)]}
 const arm=()=>cfg.indice==='arm';
-const pname=k=>`${nm(MAJ[k.a])} majeur / ${low(MIN[k.a])} mineur`;
+const pname=k=>cur&&cur.minF?`${nm(MIN[k.a])} mineur / ${low(MAJ[k.a])} majeur`:`${nm(MAJ[k.a])} majeur / ${low(MIN[k.a])} mineur`;
 const kn=k=>arm()?pname(k):kname(k);
 function genKey(){let k;do{k={a:rnd(2*cfg.lim+1)-cfg.lim,m:arm()||cfg.mode==='M'?'M':(Math.random()<.5?'M':'m')}}while(last&&same(k,last.k));return k}
 const canBar=k=>cfg.indice==='mel'&&cfg.baroque&&cfg.mode!=='M'&&k.m==='m'&&k.a<=-1&&k.a>=-4;
@@ -221,7 +221,7 @@ function buildMel(k,d,pat){
   const ts=c[0],st={};
   return raw.map(x=>{const step=ts+x.off,key=x.letter+step,was=key in st?st[key]:sigAlt(x.letter,d);let acc=null;if(x.alt!==was){acc=x.alt;st[key]=x.alt}return {...x,step,acc}})}
 function makeQ(k,bar,pi){
-  if(arm())return {k,d:k.a,bar:false,notes:[]};
+  if(arm())return {k,d:k.a,bar:false,notes:[],minF:Math.random()<.5};
   if(cfg.indice==='ton')return {k,d:k.a,bar:false,notes:[{step:stepFor(ton(k)),acc:null}]};
   const d=bar?k.a+1:k.a,P=pi!=null?Pm:bar?PB:k.m==='M'?(Math.random()<.3?PMc:PM):(Math.random()<.5?Pm:Pn);
   return {k,d,bar,notes:buildMel(k,d,P[pi??rnd(P.length)])}}
@@ -309,10 +309,10 @@ function tick(){
   else $('secs').textContent=fmt(el)+' s';
   raf=requestAnimationFrame(tick)}
 function answersHTML(){
-  const pb=(c,i)=>`<button class="pr" data-a="${c.a}" data-m="M" aria-label="${pname(c)}">${i!=null?`<kbd>${i+1}</kbd>`:''}${nm(MAJ[c.a])}<small>${low(MIN[c.a])} mineur</small></button>`;
+  const pb=(c,i)=>`<button class="pr" data-a="${c.a}" data-m="M" aria-label="${pname(c)}">${i!=null?`<kbd>${i+1}</kbd>`:''}${cur.minF?`${nm(MIN[c.a])} mineur<small>${low(MAJ[c.a])} majeur</small>`:`${nm(MAJ[c.a])} majeur<small>${low(MIN[c.a])} mineur</small>`}</button>`;
   if(arm()){if(cfg.rep==='qcm')return `<div class="ans">${choices.map(pb).join('')}</div>`;
     const mx=maxA(),l=[];for(let a=-mx;a<=mx;a++)l.push({a,m:'M'});
-    const al=t=>t[1]==='#'?1:t[1]==='b'?-1:0,pc=t=>(PC[t[0]]+al(t)+12)%12;l.sort((x,y)=>pc(MAJ[x.a])-pc(MAJ[y.a])||al(MAJ[y.a])-al(MAJ[x.a]));
+    const al=t=>t[1]==='#'?1:t[1]==='b'?-1:0,pc=t=>(PC[t[0]]+al(t)+12)%12;const T=cur.minF?MIN:MAJ;l.sort((x,y)=>pc(T[x.a])-pc(T[y.a])||al(T[y.a])-al(T[x.a]));
     return `<div class="pairs">${l.map(c=>pb(c,null)).join('')}</div>`}
   if(cfg.rep==='qcm')return `<div class="ans">${choices.map((c,i)=>`<button data-a="${c.a}" data-m="${c.m}"><kbd>${i+1}</kbd>${kname(c)}</button>`).join('')}</div>`;
   const ks=allKeys(),grp=m=>{const l=ks.filter(x=>x.m===m);return `<div><span class="lh">${m==='M'?'Majeur':'Mineur'}</span><div class="list" style="--c:${l.length>13?8:7}">${l.map(c=>`<button data-a="${c.a}" data-m="${c.m}" aria-label="${kname(c)}">${nm(ton(c))}</button>`).join('')}</div></div>`};
@@ -334,7 +334,7 @@ function finish(g){
   const el=(performance.now()-t0)/1000,ok=!!g&&same(g,cur.k);
   document.querySelectorAll('#play button[data-a]').forEach(b=>{const x={a:+b.dataset.a,m:b.dataset.m};b.disabled=true;b.classList.add(same(x,cur.k)?'ok':g&&same(x,g)?'ko':'dim')});
   if(g)times.push(el);
-  if(ok){score++;streak++;bestStreak=Math.max(bestStreak,streak)}else{streak=0;miss.push({k:cur.k,bar:cur.bar,d:cur.d,given:g?kn(g):null})}
+  if(ok){score++;streak++;bestStreak=Math.max(bestStreak,streak)}else{streak=0;miss.push({k:cur.k,bar:cur.bar,d:cur.d,given:g?kn(g):null,lab:kn(cur.k)})}
   stats();
   if(ok){$('fb').innerHTML=`<p class="pill good">Juste · ${arm()?pname(cur.k)+' · ':''}${fmt(el)} s</p>`;adv=setTimeout(next,arm()?800:1100)}
   else{$('fb').innerHTML=`<p class="pill bad">${g?'Raté':'Temps écoulé'} · c’était ${kn(cur.k)}</p><p class="why">${why(cur)}</p><button class="next" id="nx">Suivant</button>`;$('nx').focus()}}
@@ -346,7 +346,7 @@ function end(){
   if(best==null||pct>best){rec=best!=null?`Nouveau record pour ces réglages, contre ${best} % auparavant.`:'Premier score enregistré pour ces réglages.';try{localStorage.setItem(key,pct)}catch(e){}}
   else rec=`Record pour ces réglages : ${best} %.`;
   $('fb').innerHTML='';
-  $('play').innerHTML=`<div class="result"><div class="big">${score}<span> / ${N}</span></div><p>${pct} % de réussite · temps moyen ${avgT()} · meilleure série ${bestStreak}</p><p class="mut">${rec}</p>${miss.length?`<h3>À revoir</h3><ul class="miss">${miss.map(m=>`<li><b>${kn(m.k)}</b><span>${armTxt(m.d)}${m.bar?', armure baroque':''} · ${m.given?'ta réponse : '+m.given:'temps écoulé'}</span></li>`).join('')}</ul>`:'<p>Aucune erreur sur cette série.</p>'}<div class="row"><button class="go" id="again">Rejouer</button>${miss.length?`<button class="go alt" id="rev">Revoir mes erreurs (${miss.length})</button>`:''}</div></div>`;
+  $('play').innerHTML=`<div class="result"><div class="big">${score}<span> / ${N}</span></div><p>${pct} % de réussite · temps moyen ${avgT()} · meilleure série ${bestStreak}</p><p class="mut">${rec}</p>${miss.length?`<h3>À revoir</h3><ul class="miss">${miss.map(m=>`<li><b>${m.lab||kn(m.k)}</b><span>${armTxt(m.d)}${m.bar?', armure baroque':''} · ${m.given?'ta réponse : '+m.given:'temps écoulé'}</span></li>`).join('')}</ul>`:'<p>Aucune erreur sur cette série.</p>'}<div class="row"><button class="go" id="again">Rejouer</button>${miss.length?`<button class="go alt" id="rev">Revoir mes erreurs (${miss.length})</button>`:''}</div></div>`;
   stats()}
 
 function drawCfg(){

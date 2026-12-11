@@ -175,7 +175,7 @@ const OPTS=[
   ['indice','Indice',[['mel','Début de mélodie'],['ton','Tonique seule'],['arm','Armure seule']]],
   ['rep','Réponse',[['list','Liste complète'],['qcm','4 choix']]],
   ['lim','Altérations',[[2,'Jusqu’à 2'],[4,'Jusqu’à 4'],[6,'Jusqu’à 6'],[7,'Toutes']]],
-  ['mode','Tonalités',[['Mm','Majeur et mineur'],['M','Majeur']]],
+  ['mode','Tonalités',[['Mm','Majeur et mineur'],['M','Majeur'],['m','Mineur']]],
   ['baroque','Armures baroques',[[0,'Non'],[1,'Parfois']]],
   ['time','Chrono',[[5,'5 s'],[10,'10 s'],[20,'20 s'],[0,'Sans']]],
   ['n','Questions',[[10,'10'],[20,'20'],[30,'30']]]];
@@ -209,8 +209,9 @@ function clearPause(show){paused=false;$('veil').hidden=true;$('pz').textContent
 function stepFor(t){const li=LET.indexOf(t[0]),b=CLEFS[cfg.clef].bottom,o=[];for(let oc=0;oc<9;oc++){const s=li+7*oc-b;if(s>=-1&&s<=9)o.push(s)}return o[rnd(o.length)]}
 const arm=()=>cfg.indice==='arm';
 const pname=k=>cur&&cur.minF?`${nm(MIN[k.a])} mineur / ${low(MAJ[k.a])} majeur`:`${nm(MAJ[k.a])} majeur / ${low(MIN[k.a])} mineur`;
-const kn=k=>arm()?pname(k):kname(k);
-function genKey(){let k;do{k={a:rnd(2*cfg.lim+1)-cfg.lim,m:arm()||cfg.mode==='M'?'M':(Math.random()<.5?'M':'m')}}while(last&&same(k,last.k));return k}
+const pair=()=>arm()&&cfg.mode==='Mm';
+const kn=k=>pair()?pname(k):kname(k);
+function genKey(){let k;do{k={a:rnd(2*cfg.lim+1)-cfg.lim,m:cfg.mode==='M'?'M':cfg.mode==='m'?'m':arm()?'M':(Math.random()<.5?'M':'m')}}while(last&&same(k,last.k));return k}
 const canBar=k=>cfg.indice==='mel'&&cfg.baroque&&cfg.mode!=='M'&&k.m==='m'&&k.a<=-1&&k.a>=-4;
 function buildMel(k,d,pat){
   const t=ton(k),li=LET.indexOf(t[0]),b=CLEFS[cfg.clef].bottom;
@@ -226,18 +227,18 @@ function makeQ(k,bar,pi){
   const d=bar?k.a+1:k.a,P=pi!=null?Pm:bar?PB:k.m==='M'?(Math.random()<.3?PMc:PM):(Math.random()<.5?Pm:Pn);
   return {k,d,bar,notes:buildMel(k,d,P[pi??rnd(P.length)])}}
 function allKeys(){
-  const o=[],mx=maxA();for(let a=-mx;a<=mx;a++)for(const m of cfg.mode==='M'?['M']:['M','m'])o.push({a,m});
+  const o=[],mx=maxA();for(let a=-mx;a<=mx;a++)for(const m of cfg.mode==='Mm'?['M','m']:[cfg.mode])o.push({a,m});
   const al=t=>t[1]==='#'?1:t[1]==='b'?-1:0,pc=t=>(PC[t[0]]+al(t)+12)%12;
   return o.sort((x,y)=>pc(ton(x))-pc(ton(y))||al(ton(y))-al(ton(x)))}
 function makeChoices(q){
-  if(arm()){const mx=maxA(),c=[q.k],add=a=>{if(Math.abs(a)<=mx&&!c.some(y=>y.a===a))c.push({a,m:'M'})};
+  if(pair()){const mx=maxA(),c=[q.k],add=a=>{if(Math.abs(a)<=mx&&!c.some(y=>y.a===a))c.push({a,m:'M'})};
     for(const a of shuffle([-q.k.a,q.k.a+1,q.k.a-1,q.k.a+2,q.k.a-2,q.k.a+3]))if(c.length<4)add(a);
     return shuffle(c)}
-  const k=q.k,c=[k],o=k.m==='M'?'m':'M',both=cfg.mode!=='M',mx=maxA();
-  const add=(a,m)=>{if(Math.abs(a)>mx||(!both&&m==='m'))return;if(!c.some(y=>y.a===a&&y.m===m))c.push({a,m})};
+  const k=q.k,c=[k],o=k.m==='M'?'m':'M',both=cfg.mode==='Mm',mx=maxA();
+  const add=(a,m)=>{if(Math.abs(a)>mx||(!both&&m!==cfg.mode))return;if(!c.some(y=>y.a===a&&y.m===m))c.push({a,m})};
   if(q.bar){add(q.d,'M');add(q.d,'m')}
   if(both){add(k.a,o);add(k.m==='M'?k.a-3:k.a+3,o)}
-  for(const [a,m] of shuffle([[k.a+1,k.m],[k.a-1,k.m],[k.a+1,o],[k.a-1,o],[k.a+2,k.m],[k.a-2,k.m]])){if(c.length>=4)break;add(a,m)}
+  for(const [a,m] of shuffle([[k.a+1,k.m],[k.a-1,k.m],[k.a+1,o],[k.a-1,o],[k.a+2,k.m],[k.a-2,k.m],[-k.a,k.m]])){if(c.length>=4)break;add(a,m)}
   return shuffle(c.slice(0,4))}
 function sigRule(a){
   const n=Math.abs(a),M=nm(MAJ[a]),m=nm(MIN[a]);
@@ -310,18 +311,18 @@ function tick(){
   raf=requestAnimationFrame(tick)}
 function answersHTML(){
   const pb=(c,i)=>`<button class="pr" data-a="${c.a}" data-m="M" aria-label="${pname(c)}">${i!=null?`<kbd>${i+1}</kbd>`:''}${cur.minF?`${nm(MIN[c.a])} mineur<small>${low(MAJ[c.a])} majeur</small>`:`${nm(MAJ[c.a])} majeur<small>${low(MIN[c.a])} mineur</small>`}</button>`;
-  if(arm()){if(cfg.rep==='qcm')return `<div class="ans">${choices.map(pb).join('')}</div>`;
+  if(pair()){if(cfg.rep==='qcm')return `<div class="ans">${choices.map(pb).join('')}</div>`;
     const mx=maxA(),l=[];for(let a=-mx;a<=mx;a++)l.push({a,m:'M'});
     const al=t=>t[1]==='#'?1:t[1]==='b'?-1:0,pc=t=>(PC[t[0]]+al(t)+12)%12;const T=cur.minF?MIN:MAJ;l.sort((x,y)=>pc(T[x.a])-pc(T[y.a])||al(T[y.a])-al(T[x.a]));
     return `<div class="pairs">${l.map(c=>pb(c,null)).join('')}</div>`}
   if(cfg.rep==='qcm')return `<div class="ans">${choices.map((c,i)=>`<button data-a="${c.a}" data-m="${c.m}"><kbd>${i+1}</kbd>${kname(c)}</button>`).join('')}</div>`;
   const ks=allKeys(),grp=m=>{const l=ks.filter(x=>x.m===m);return `<div><span class="lh">${m==='M'?'Majeur':'Mineur'}</span><div class="list" style="--c:${l.length>13?8:7}">${l.map(c=>`<button data-a="${c.a}" data-m="${c.m}" aria-label="${kname(c)}">${nm(ton(c))}</button>`).join('')}</div></div>`};
-  return `<div class="lists">${grp('M')}${cfg.mode!=='M'?grp('m'):''}</div>`}
+  return `<div class="lists">${cfg.mode!=='m'?grp('M'):''}${cfg.mode!=='M'?grp('m'):''}</div>`}
 function idle(){
   phase='idle';cancelAnimationFrame(raf);clearTimeout(adv);clearPause(false);qi=0;score=0;streak=0;times=[];
   const mel=cfg.indice==='mel';cur=mel?makeQ({a:-2,m:'m'},false,0):makeQ({a:3,m:arm()?'M':'m'},false);fresh=false;render();resetBar();
   $('play').innerHTML=`<button class="go" id="go">Commencer la série</button><p class="hint">${cfg.n} questions · ${cfg.time?cfg.time+' s par question':'sans chrono'} · ${cfg.rep==='qcm'?'touches 1 à 4, ':''}P pour la pause, Entrée pour continuer</p>`;
-  $('fb').innerHTML=`<p class="why">${arm()?'Exemple : 3 dièses (fa♯, do♯, sol♯), le couple La majeur et son relatif fa♯ mineur.':mel?'Exemple : 2 bémols (si♭ majeur ou sol mineur) et un fa♯ accidentel, sensible de sol : Sol mineur.':'Exemple : 3 dièses et la note fa, rendue fa♯ par l’armure : Fa♯ mineur.'}</p>`;
+  $('fb').innerHTML=`<p class="why">${arm()?'Exemple : 3 dièses (fa♯, do♯, sol♯) : '+{Mm:'le couple La majeur et son relatif fa♯ mineur.',M:'La majeur.',m:'Fa♯ mineur.'}[cfg.mode]:mel?'Exemple : 2 bémols (si♭ majeur ou sol mineur) et un fa♯ accidentel, sensible de sol : Sol mineur.':'Exemple : 3 dièses et la note fa, rendue fa♯ par l’armure : Fa♯ mineur.'}</p>`;
   stats()}
 function start(rev){queue=rev?shuffle(miss.map(m=>({k:m.k,bar:m.bar}))):[];N=rev?queue.length:cfg.n;qi=0;score=0;streak=0;bestStreak=0;times=[];miss=[];last=null;ask()}
 function ask(){
@@ -336,7 +337,7 @@ function finish(g){
   if(g)times.push(el);
   if(ok){score++;streak++;bestStreak=Math.max(bestStreak,streak)}else{streak=0;miss.push({k:cur.k,bar:cur.bar,d:cur.d,given:g?kn(g):null,lab:kn(cur.k)})}
   stats();
-  if(ok){$('fb').innerHTML=`<p class="pill good">Juste · ${arm()?pname(cur.k)+' · ':''}${fmt(el)} s</p>`;adv=setTimeout(next,arm()?800:1100)}
+  if(ok){$('fb').innerHTML=`<p class="pill good">Juste · ${arm()?kn(cur.k)+' · ':''}${fmt(el)} s</p>`;adv=setTimeout(next,arm()?800:1100)}
   else{$('fb').innerHTML=`<p class="pill bad">${g?'Raté':'Temps écoulé'} · c’était ${kn(cur.k)}</p><p class="why">${why(cur)}</p><button class="next" id="nx">Suivant</button>`;$('nx').focus()}}
 function next(){clearTimeout(adv);if(qi>=N)end();else ask()}
 function end(){
@@ -350,8 +351,8 @@ function end(){
   stats()}
 
 function drawCfg(){
-  $('cfg').innerHTML=OPTS.map(([k,l,os])=>{const off=(k==='baroque'&&(cfg.indice!=='mel'||cfg.mode==='M'))||(k==='mode'&&arm()),why=k==='mode'?'Sans objet : on répond par couple relatif.':'Avec le début de mélodie et le mode mineur.';
-    return `<div class="opt"><span class="ol">${l}</span><div class="seg" role="group" aria-label="${l}">${os.map(([v,t],j)=>`<button data-k="${k}" data-j="${j}" aria-pressed="${!off&&cfg[k]===v}"${off?' disabled':''}>${t}</button>`).join('')}</div>${off?`<span class="onote">${why}</span>`:''}</div>`}).join('');
+  $('cfg').innerHTML=OPTS.map(([k,l,os])=>{const off=k==='baroque'&&(cfg.indice!=='mel'||cfg.mode==='M'),why='Avec le début de mélodie et le mode mineur.',lab=(v,t)=>k==='mode'&&arm()?{Mm:'Couples relatifs',M:'Majeur seul',m:'Mineur seul'}[v]:t;
+    return `<div class="opt"><span class="ol">${l}</span><div class="seg" role="group" aria-label="${l}">${os.map(([v,t],j)=>`<button data-k="${k}" data-j="${j}" aria-pressed="${!off&&cfg[k]===v}"${off?' disabled':''}>${lab(v,t)}</button>`).join('')}</div>${off?`<span class="onote">${why}</span>`:''}</div>`}).join('');
   $('clefName').textContent=CLEFS[cfg.clef].name}
 $('cfg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const o=OPTS.find(x=>x[0]===b.dataset.k);cfg[o[0]]=o[2][+b.dataset.j][0];save();drawCfg();idle()});
 $('play').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a!=null)finish({a:+b.dataset.a,m:b.dataset.m});else if(b.id==='go'||b.id==='again')start(false);else if(b.id==='rev')start(true)});

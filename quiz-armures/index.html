@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quiz des armures</title>
+<meta name="claude:search" content="Un quiz chronométré de solfège : une portée en clé de fa, d’ut 4e ou de sol affiche une armure, seule ou avec la tonique ou le début d’une mélodie, et l’on trouve la tonalité, ou le couple majeur et mineur relatif pour mémoriser les armures d’un coup d’œil. Liste complète ou quatre choix, options d’armures baroques ; barre de temps, pause, score, explication de chaque erreur et bilan à revoir, sur fond vert comme des cartes d’entraînement.">
 <meta name="description" content="Quiz chronométré de lecture des armures : trouver la tonalité à partir de l’armure et du début de la mélodie, en clé de fa, d’ut 4e ou de sol.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&family=Noto+Music&display=swap" rel="stylesheet">
@@ -59,7 +60,11 @@ h1{font:600 clamp(32px,4.4vw,48px)/1.05 Literata,Georgia,serif;letter-spacing:-.
 .lh{display:block;font-size:13px;color:var(--mut);margin-bottom:6px}
 .list{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:6px}
 .list button{min-height:46px;border:2px solid transparent;border-radius:10px;background:var(--chip);color:var(--dark);font:600 16px/1.1 Literata,Georgia,serif;padding:4px;white-space:nowrap}
-@media(max-width:620px){.ans{grid-template-columns:repeat(2,minmax(0,1fr))}.list{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.pairs{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px;margin-top:16px}
+.pairs button,.ans .pr{display:grid;gap:2px;justify-items:center;align-content:center}
+.pairs button{position:relative;min-height:62px;border:2px solid transparent;border-radius:10px;background:var(--chip);color:var(--dark);font:600 17px/1.1 Literata,Georgia,serif;padding:6px 4px}
+.pairs small,.ans .pr small{font:500 13px/1.2 Inter,sans-serif;color:#46584d}
+@media(max-width:620px){.ans{grid-template-columns:repeat(2,minmax(0,1fr))}.list{grid-template-columns:repeat(5,minmax(0,1fr))}.pairs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.pairs button{min-height:54px;font-size:15px}}
 #play button[data-a]:hover:not(:disabled){background:var(--chipH)}
 #play button:disabled{cursor:default}
 #play .ok{background:var(--goodB);border-color:var(--good)}
@@ -167,7 +172,7 @@ const Pn=[[[1,0],[3,0],[5,0],[1,1]],[[5,-1],[1,0],[3,0],[1,0]],[[1,0],[2,0],[3,0
 const PB=[[[5,-1],[6,-1],[7,-1,1],[1,0]],[[1,0],[6,-1],[7,-1,1],[1,0]],[[5,0],[6,0],[7,0,1],[1,1]]];
 const OPTS=[
   ['clef','Clé',[['fa','Fa'],['ut4','Ut 4e'],['sol','Sol']]],
-  ['indice','Indice',[['mel','Début de mélodie'],['ton','Tonique seule']]],
+  ['indice','Indice',[['mel','Début de mélodie'],['ton','Tonique seule'],['arm','Armure seule']]],
   ['rep','Réponse',[['list','Liste complète'],['qcm','4 choix']]],
   ['lim','Altérations',[[2,'Jusqu’à 2'],[4,'Jusqu’à 4'],[6,'Jusqu’à 6'],[7,'Toutes']]],
   ['mode','Tonalités',[['Mm','Majeur et mineur'],['M','Majeur']]],
@@ -202,7 +207,10 @@ function clearPause(show){paused=false;$('veil').hidden=true;$('pz').textContent
 
 /* questions */
 function stepFor(t){const li=LET.indexOf(t[0]),b=CLEFS[cfg.clef].bottom,o=[];for(let oc=0;oc<9;oc++){const s=li+7*oc-b;if(s>=-1&&s<=9)o.push(s)}return o[rnd(o.length)]}
-function genKey(){let k;do{k={a:rnd(2*cfg.lim+1)-cfg.lim,m:cfg.mode==='M'?'M':(Math.random()<.5?'M':'m')}}while(last&&same(k,last.k));return k}
+const arm=()=>cfg.indice==='arm';
+const pname=k=>`${nm(MAJ[k.a])} majeur / ${low(MIN[k.a])} mineur`;
+const kn=k=>arm()?pname(k):kname(k);
+function genKey(){let k;do{k={a:rnd(2*cfg.lim+1)-cfg.lim,m:arm()||cfg.mode==='M'?'M':(Math.random()<.5?'M':'m')}}while(last&&same(k,last.k));return k}
 const canBar=k=>cfg.indice==='mel'&&cfg.baroque&&cfg.mode!=='M'&&k.m==='m'&&k.a<=-1&&k.a>=-4;
 function buildMel(k,d,pat){
   const t=ton(k),li=LET.indexOf(t[0]),b=CLEFS[cfg.clef].bottom;
@@ -213,6 +221,7 @@ function buildMel(k,d,pat){
   const ts=c[0],st={};
   return raw.map(x=>{const step=ts+x.off,key=x.letter+step,was=key in st?st[key]:sigAlt(x.letter,d);let acc=null;if(x.alt!==was){acc=x.alt;st[key]=x.alt}return {...x,step,acc}})}
 function makeQ(k,bar,pi){
+  if(arm())return {k,d:k.a,bar:false,notes:[]};
   if(cfg.indice==='ton')return {k,d:k.a,bar:false,notes:[{step:stepFor(ton(k)),acc:null}]};
   const d=bar?k.a+1:k.a,P=pi!=null?Pm:bar?PB:k.m==='M'?(Math.random()<.3?PMc:PM):(Math.random()<.5?Pm:Pn);
   return {k,d,bar,notes:buildMel(k,d,P[pi??rnd(P.length)])}}
@@ -221,6 +230,9 @@ function allKeys(){
   const al=t=>t[1]==='#'?1:t[1]==='b'?-1:0,pc=t=>(PC[t[0]]+al(t)+12)%12;
   return o.sort((x,y)=>pc(ton(x))-pc(ton(y))||al(ton(y))-al(ton(x)))}
 function makeChoices(q){
+  if(arm()){const mx=maxA(),c=[q.k],add=a=>{if(Math.abs(a)<=mx&&!c.some(y=>y.a===a))c.push({a,m:'M'})};
+    for(const a of shuffle([-q.k.a,q.k.a+1,q.k.a-1,q.k.a+2,q.k.a-2,q.k.a+3]))if(c.length<4)add(a);
+    return shuffle(c)}
   const k=q.k,c=[k],o=k.m==='M'?'m':'M',both=cfg.mode!=='M',mx=maxA();
   const add=(a,m)=>{if(Math.abs(a)>mx||(!both&&m==='m'))return;if(!c.some(y=>y.a===a&&y.m===m))c.push({a,m})};
   if(q.bar){add(q.d,'M');add(q.d,'m')}
@@ -235,6 +247,7 @@ function sigRule(a){
   const l=[...FO].slice(0,n).map(x=>low(x+'b'));return `${n} bémols (${l.join(', ')}) : avant-dernier bémol ${l[n-2]} = ${M} majeur, ou son relatif ${m} mineur.`}
 function why(q){
   const k=q.k,t=ton(k),r=sigRule(q.d);
+  if(!q.notes.length)return r;
   if(q.notes.length===1)return r+` Première note ${low(t)}${t.length>1?' (altérée par l’armure)':''} → ${kname(k)}.`;
   const lt=q.notes.find(n=>n.lt),ltn=lt?nn(lt.letter,lt.alt,lt.acc===0):'';
   if(q.bar){const six=q.notes.find(n=>n.deg===6);return `${r} Mais l’armure est baroque : ${kname(k)} s’écrivait souvent avec un bémol de moins (aujourd’hui ${armTxt(k.a)}). Le ${nn(six.letter,six.alt)} ajouté et le ${ltn}, sensible de ${low(t)}, le montrent.`}
@@ -260,7 +273,7 @@ const quarter=(x,y,st,s)=>{const up=st<4,sx=up?x+.57*s:x-.57*s;return `<ellipse 
 
 function render(){
   const fig=$('fig'),svg=$('staff'),W=fig.clientWidth,H=fig.clientHeight;if(!W||!H||!cur)return;
-  const C=CLEFS[cfg.clef],ns=cur.notes,many=ns.length>1,U=many?25.5:17.5;
+  const C=CLEFS[cfg.clef],ns=cur.notes,many=ns.length>1,U=many?25.5:ns.length?17.5:12.5;
   const s=Math.min(H/10.5,(W-24)/U),sw=Math.min(W-24,U*s),x0=(W-sw)/2,xe=x0+sw,yT=(H-4*s)/2,lw=Math.max(1,s*.075);
   const Y=p=>yT+4*s-p*s/2;
   let h='';
@@ -284,7 +297,7 @@ function render(){
     g+=many?quarter(x,y,o.step,s):whole(x,y,s)});
   r+=`<g class="${fresh?'note':''}">${g}</g>`;
   svg.insertAdjacentHTML('beforeend',r);fresh=false;
-  svg.setAttribute('aria-label',`${C.name}, ${armTxt(a)}, ${many?ns.length+' notes':'une note'}`);
+  svg.setAttribute('aria-label',`${C.name}, ${armTxt(a)}, ${many?ns.length+' notes':ns.length?'une note':'armure seule'}`);
 }
 
 /* déroulé */
@@ -296,14 +309,19 @@ function tick(){
   else $('secs').textContent=fmt(el)+' s';
   raf=requestAnimationFrame(tick)}
 function answersHTML(){
+  const pb=(c,i)=>`<button class="pr" data-a="${c.a}" data-m="M" aria-label="${pname(c)}">${i!=null?`<kbd>${i+1}</kbd>`:''}${nm(MAJ[c.a])}<small>${low(MIN[c.a])} mineur</small></button>`;
+  if(arm()){if(cfg.rep==='qcm')return `<div class="ans">${choices.map(pb).join('')}</div>`;
+    const mx=maxA(),l=[];for(let a=-mx;a<=mx;a++)l.push({a,m:'M'});
+    const al=t=>t[1]==='#'?1:t[1]==='b'?-1:0,pc=t=>(PC[t[0]]+al(t)+12)%12;l.sort((x,y)=>pc(MAJ[x.a])-pc(MAJ[y.a])||al(MAJ[y.a])-al(MAJ[x.a]));
+    return `<div class="pairs">${l.map(c=>pb(c,null)).join('')}</div>`}
   if(cfg.rep==='qcm')return `<div class="ans">${choices.map((c,i)=>`<button data-a="${c.a}" data-m="${c.m}"><kbd>${i+1}</kbd>${kname(c)}</button>`).join('')}</div>`;
   const ks=allKeys(),grp=m=>{const l=ks.filter(x=>x.m===m);return `<div><span class="lh">${m==='M'?'Majeur':'Mineur'}</span><div class="list" style="--c:${l.length>13?8:7}">${l.map(c=>`<button data-a="${c.a}" data-m="${c.m}" aria-label="${kname(c)}">${nm(ton(c))}</button>`).join('')}</div></div>`};
   return `<div class="lists">${grp('M')}${cfg.mode!=='M'?grp('m'):''}</div>`}
 function idle(){
   phase='idle';cancelAnimationFrame(raf);clearTimeout(adv);clearPause(false);qi=0;score=0;streak=0;times=[];
-  const mel=cfg.indice==='mel';cur=mel?makeQ({a:-2,m:'m'},false,0):makeQ({a:3,m:'m'},false);fresh=false;render();resetBar();
+  const mel=cfg.indice==='mel';cur=mel?makeQ({a:-2,m:'m'},false,0):makeQ({a:3,m:arm()?'M':'m'},false);fresh=false;render();resetBar();
   $('play').innerHTML=`<button class="go" id="go">Commencer la série</button><p class="hint">${cfg.n} questions · ${cfg.time?cfg.time+' s par question':'sans chrono'} · ${cfg.rep==='qcm'?'touches 1 à 4, ':''}P pour la pause, Entrée pour continuer</p>`;
-  $('fb').innerHTML=`<p class="why">${mel?'Exemple : 2 bémols (si♭ majeur ou sol mineur) et un fa♯ accidentel, sensible de sol : Sol mineur.':'Exemple : 3 dièses et la note fa, rendue fa♯ par l’armure : Fa♯ mineur.'}</p>`;
+  $('fb').innerHTML=`<p class="why">${arm()?'Exemple : 3 dièses (fa♯, do♯, sol♯), le couple La majeur et son relatif fa♯ mineur.':mel?'Exemple : 2 bémols (si♭ majeur ou sol mineur) et un fa♯ accidentel, sensible de sol : Sol mineur.':'Exemple : 3 dièses et la note fa, rendue fa♯ par l’armure : Fa♯ mineur.'}</p>`;
   stats()}
 function start(rev){queue=rev?shuffle(miss.map(m=>({k:m.k,bar:m.bar}))):[];N=rev?queue.length:cfg.n;qi=0;score=0;streak=0;bestStreak=0;times=[];miss=[];last=null;ask()}
 function ask(){
@@ -316,10 +334,10 @@ function finish(g){
   const el=(performance.now()-t0)/1000,ok=!!g&&same(g,cur.k);
   document.querySelectorAll('#play button[data-a]').forEach(b=>{const x={a:+b.dataset.a,m:b.dataset.m};b.disabled=true;b.classList.add(same(x,cur.k)?'ok':g&&same(x,g)?'ko':'dim')});
   if(g)times.push(el);
-  if(ok){score++;streak++;bestStreak=Math.max(bestStreak,streak)}else{streak=0;miss.push({k:cur.k,bar:cur.bar,d:cur.d,given:g?kname(g):null})}
+  if(ok){score++;streak++;bestStreak=Math.max(bestStreak,streak)}else{streak=0;miss.push({k:cur.k,bar:cur.bar,d:cur.d,given:g?kn(g):null})}
   stats();
-  if(ok){$('fb').innerHTML=`<p class="pill good">Juste · ${fmt(el)} s</p>`;adv=setTimeout(next,1100)}
-  else{$('fb').innerHTML=`<p class="pill bad">${g?'Raté':'Temps écoulé'} · c’était ${kname(cur.k)}</p><p class="why">${why(cur)}</p><button class="next" id="nx">Suivant</button>`;$('nx').focus()}}
+  if(ok){$('fb').innerHTML=`<p class="pill good">Juste · ${arm()?pname(cur.k)+' · ':''}${fmt(el)} s</p>`;adv=setTimeout(next,arm()?800:1100)}
+  else{$('fb').innerHTML=`<p class="pill bad">${g?'Raté':'Temps écoulé'} · c’était ${kn(cur.k)}</p><p class="why">${why(cur)}</p><button class="next" id="nx">Suivant</button>`;$('nx').focus()}}
 function next(){clearTimeout(adv);if(qi>=N)end();else ask()}
 function end(){
   phase='end';cancelAnimationFrame(raf);clearTimeout(adv);clearPause(false);
@@ -328,12 +346,12 @@ function end(){
   if(best==null||pct>best){rec=best!=null?`Nouveau record pour ces réglages, contre ${best} % auparavant.`:'Premier score enregistré pour ces réglages.';try{localStorage.setItem(key,pct)}catch(e){}}
   else rec=`Record pour ces réglages : ${best} %.`;
   $('fb').innerHTML='';
-  $('play').innerHTML=`<div class="result"><div class="big">${score}<span> / ${N}</span></div><p>${pct} % de réussite · temps moyen ${avgT()} · meilleure série ${bestStreak}</p><p class="mut">${rec}</p>${miss.length?`<h3>À revoir</h3><ul class="miss">${miss.map(m=>`<li><b>${kname(m.k)}</b><span>${armTxt(m.d)}${m.bar?', armure baroque':''} · ${m.given?'ta réponse : '+m.given:'temps écoulé'}</span></li>`).join('')}</ul>`:'<p>Aucune erreur sur cette série.</p>'}<div class="row"><button class="go" id="again">Rejouer</button>${miss.length?`<button class="go alt" id="rev">Revoir mes erreurs (${miss.length})</button>`:''}</div></div>`;
+  $('play').innerHTML=`<div class="result"><div class="big">${score}<span> / ${N}</span></div><p>${pct} % de réussite · temps moyen ${avgT()} · meilleure série ${bestStreak}</p><p class="mut">${rec}</p>${miss.length?`<h3>À revoir</h3><ul class="miss">${miss.map(m=>`<li><b>${kn(m.k)}</b><span>${armTxt(m.d)}${m.bar?', armure baroque':''} · ${m.given?'ta réponse : '+m.given:'temps écoulé'}</span></li>`).join('')}</ul>`:'<p>Aucune erreur sur cette série.</p>'}<div class="row"><button class="go" id="again">Rejouer</button>${miss.length?`<button class="go alt" id="rev">Revoir mes erreurs (${miss.length})</button>`:''}</div></div>`;
   stats()}
 
 function drawCfg(){
-  $('cfg').innerHTML=OPTS.map(([k,l,os])=>{const off=k==='baroque'&&(cfg.indice!=='mel'||cfg.mode==='M');
-    return `<div class="opt"><span class="ol">${l}</span><div class="seg" role="group" aria-label="${l}">${os.map(([v,t],j)=>`<button data-k="${k}" data-j="${j}" aria-pressed="${!off&&cfg[k]===v}"${off?' disabled':''}>${t}</button>`).join('')}</div>${off?'<span class="onote">Avec le début de mélodie et le mode mineur.</span>':''}</div>`}).join('');
+  $('cfg').innerHTML=OPTS.map(([k,l,os])=>{const off=(k==='baroque'&&(cfg.indice!=='mel'||cfg.mode==='M'))||(k==='mode'&&arm()),why=k==='mode'?'Sans objet : on répond par couple relatif.':'Avec le début de mélodie et le mode mineur.';
+    return `<div class="opt"><span class="ol">${l}</span><div class="seg" role="group" aria-label="${l}">${os.map(([v,t],j)=>`<button data-k="${k}" data-j="${j}" aria-pressed="${!off&&cfg[k]===v}"${off?' disabled':''}>${t}</button>`).join('')}</div>${off?`<span class="onote">${why}</span>`:''}</div>`}).join('');
   $('clefName').textContent=CLEFS[cfg.clef].name}
 $('cfg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const o=OPTS.find(x=>x[0]===b.dataset.k);cfg[o[0]]=o[2][+b.dataset.j][0];save();drawCfg();idle()});
 $('play').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a!=null)finish({a:+b.dataset.a,m:b.dataset.m});else if(b.id==='go'||b.id==='again')start(false);else if(b.id==='rev')start(true)});

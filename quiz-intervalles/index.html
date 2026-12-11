@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quiz des intervalles</title>
-<meta name="claude:search" content="Un quiz chronométré d’oreille musicale : on entend deux notes, montantes, descendantes ou jouées ensemble, avec un son de cordes ou de piano, et l’on reconnaît l’intervalle, de la seconde mineure à la neuvième. L’intervalle se joue tout seul à chaque question ; après la réponse, les deux notes apparaissent sur une portée en clé de fa ou de sol ; on peut réécouter la bonne réponse et la sienne. Score, série, bilan par intervalle et chansons repères, sur fond bordeaux comme des cartes d’entraînement au solfège.">
+<meta name="claude:search" content="Un quiz chronométré d’oreille musicale : on entend deux notes, montantes, descendantes ou jouées ensemble, avec un son de cordes ou de piano, et l’on reconnaît l’intervalle, de la seconde mineure à la neuvième. L’intervalle se joue tout seul à chaque question ; après la réponse, les deux notes apparaissent sur une portée en clé de fa ou de sol ; on peut réécouter la bonne réponse et la sienne ; sur téléphone, une barre fixe garde Réécouter, Pause et Suivant. Score, série, bilan par intervalle et chansons repères, sur fond bordeaux comme des cartes d’entraînement au solfège.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&family=Noto+Music&display=swap" rel="stylesheet">
 <style>
@@ -173,6 +173,40 @@ h1{font:600 clamp(32px,4.4vw,48px)/1.05 Literata,Georgia,serif;letter-spacing:-.
 
 </div></div>
 
+<style>
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
+.dock button{flex:1;min-height:50px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--on);font-weight:600}
+.dock .pri{background:var(--chip);border-color:var(--chip);color:var(--dark)}
+@media(min-width:601px){.dock{display:none!important}}
+@media(max-width:600px){
+.band{padding:12px 16px 20px}
+.top{margin-bottom:12px;gap:6px 16px}
+h1{font-size:24px}
+.sub{display:none}
+.stats{gap:4px 18px}
+.stats dt{font-size:12px}
+.stats dd{font-size:18px}
+.stage{display:flex;flex-direction:column}
+.card{order:1}
+#fb{order:2;min-height:0;margin-top:10px}
+#ctl{order:3}
+.cardtop{padding:8px 12px 0}
+.fig{height:140px}
+.pz,.lb{display:none}
+.wave{height:60px;padding:0 20px;gap:7px}
+.wave i{width:8px;height:20px}
+.ans{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.ans button{min-height:44px;font-size:15px;padding:8px 4px 4px}
+.ans kbd{display:none}
+.pill{font-size:14px}
+.why{font-size:14px;line-height:1.45;margin-top:6px}
+.fb .acts{display:none}
+.go{min-height:56px}
+body.docked{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+}
+</style>
+<div class="dock" id="dock" hidden></div>
+
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -327,8 +361,8 @@ function tick(){
   else $('secs').textContent=fmt(el)+' s';
   raf=requestAnimationFrame(tick)}
 const ansBtns=d=>document.querySelectorAll('.ans button').forEach(b=>b.disabled=d);
-function pause(){if(phase!=='ask'||paused)return;paused=true;pAt=performance.now();cancelAnimationFrame(raf);stopAll();$('veil').hidden=false;ansBtns(true);$('pz').textContent='Reprendre';$('rs').focus()}
-function resume(){if(!paused)return;paused=false;const now=performance.now();t0=pAt<t0?now:t0+now-pAt;$('veil').hidden=true;ansBtns(false);$('pz').textContent='Pause';raf=requestAnimationFrame(tick)}
+function pause(){if(phase!=='ask'||paused)return;paused=true;pAt=performance.now();cancelAnimationFrame(raf);stopAll();$('veil').hidden=false;ansBtns(true);$('pz').textContent='Reprendre';$('rs').focus();dock()}
+function resume(){if(!paused)return;paused=false;const now=performance.now();t0=pAt<t0?now:t0+now-pAt;$('veil').hidden=true;ansBtns(false);$('pz').textContent='Pause';raf=requestAnimationFrame(tick);dock()}
 function clearPause(show){paused=false;$('veil').hidden=true;$('pz').textContent='Pause';$('pz').hidden=!show}
 function replay(){if(!cur||paused)return;const d=playQ(cur);if(phase==='ask'&&performance.now()<t0)t0=performance.now()+d*1000}
 
@@ -339,7 +373,7 @@ function idle(){
   $('listen').hidden=true;render();resetBar();head();
   $('ctl').innerHTML=`<button class="go" id="go">Commencer la série</button><p class="hint">${cfg.n} questions · ${cfg.sel.length} intervalles · ${cfg.time?cfg.time+' s par question après l’écoute':'sans chrono'} · chaque intervalle se joue tout seul, Espace pour réécouter, P pour la pause. Monte le son ; sur iPhone, coupe le mode silencieux.</p>`;
   $('fb').innerHTML=`<p class="why">Exemple : ${nn(shown.n)} – ${nn(shown.m)}, ${dirTxt(shown,iv)}, comme deux cordes à vide voisines du violoncelle.</p>`;
-  stats()}
+  stats();dock()}
 function start(rev){
   const a=audio();if(!a){$('fb').innerHTML='<p class="pill bad">Le son n’est pas disponible dans ce navigateur.</p>';return}
   try{const sb=a.createBufferSource();sb.buffer=a.createBuffer(1,1,22050);sb.connect(a.destination);sb.start(0)}catch(e){}
@@ -351,7 +385,7 @@ function ask(){
   render();$('listen').hidden=false;
   $('ctl').innerHTML=`<div class="ans">${selIV().map((iv,i)=>`<button data-s="${iv.s}">${i<10?`<kbd>${(i+1)%10}</kbd>`:''}${iv.name}</button>`).join('')}</div>`;
   $('fb').innerHTML='';stats();resetBar();clearPause(true);
-  const d=playQ(cur);cancelAnimationFrame(raf);t0=performance.now()+d*1000;raf=requestAnimationFrame(tick)}
+  const d=playQ(cur);cancelAnimationFrame(raf);t0=performance.now()+d*1000;raf=requestAnimationFrame(tick);dock()}
 function acts(g,ok){return `<div class="acts"><button data-act="q">Réécouter${ok?'':' la bonne réponse'}</button>${g&&!ok?`<button data-act="g">Écouter ta réponse : ${g.name.toLowerCase()}</button>`:''}<button class="nx" data-act="next">${qi>=N?'Voir le bilan':'Suivant'}</button></div>`}
 function finish(s){
   if(phase!=='ask'||paused)return;phase='shown';cancelAnimationFrame(raf);clearPause(false);
@@ -365,7 +399,12 @@ function finish(s){
   const names=`<b>${nn(q.n)} – ${nn(q.m)}</b>`,ref=refOf(q);
   if(ok){$('fb').innerHTML=`<p class="pill good">Juste · ${fmt(el)} s</p><p class="why">${names} : ${dirTxt(q,iv)}, ${dt(iv.s)}.</p>${acts(g,true)}`;adv=setTimeout(next,1600)}
   else $('fb').innerHTML=`<p class="pill bad">${g?'Raté':'Temps écoulé'} · c’était ${iv.s===6?'un triton':'une '+iv.name.toLowerCase()}</p><p class="why">${names} : ${dirTxt(q,iv)}, ${dt(iv.s)}, ${iv.car}.${g?` Tu as répondu ${g.s===6?'triton':g.name.toLowerCase()} (${dt(g.s)}).`:''}${ref?` Repère : ${ref}.`:''}</p>${acts(g,false)}`;
-  const nx=document.querySelector('[data-act=next]');if(nx&&!ok)nx.focus()}
+  dock();const nx=document.querySelector('[data-act=next]');if(nx&&!ok&&nx.offsetParent)nx.focus()}
+function dock(){
+  let h='';
+  if(phase==='ask')h=paused?'<button class="pri" data-d="resume">Reprendre</button>':'<button data-d="replay">Réécouter</button><button data-d="pause">Pause</button>';
+  else if(phase==='shown'){const r=log[log.length-1];h=`<button data-d="q">Réécouter</button>${r&&r.g&&!r.ok?'<button data-d="g">Ta réponse</button>':''}<button class="pri" data-d="next">${qi>=N?'Bilan':'Suivant'}</button>`}
+  $('dock').innerHTML=h;$('dock').hidden=!h;document.body.classList.toggle('docked',!!h)}
 function next(){clearTimeout(adv);stopAll();if(qi>=N)end();else ask()}
 function end(){
   phase='end';cancelAnimationFrame(raf);clearTimeout(adv);clearPause(false);$('listen').hidden=true;
@@ -381,7 +420,7 @@ function end(){
   const nm=log.filter(r=>!r.ok).length;
   $('fb').innerHTML='';
   $('ctl').innerHTML=`<div class="result"><div class="big">${score}<span> / ${N}</span></div><p>${pct} % de réussite · temps moyen ${avgT()} · meilleure série ${best}</p><p class="mut">${rec}</p><h3>Par intervalle</h3>${rows}<div class="row"><button class="go" id="again">Rejouer</button>${nm?`<button class="go alt" id="rev">Revoir mes erreurs (${nm})</button>`:''}</div></div>`;
-  stats()}
+  stats();dock()}
 
 /* réglages */
 let warn=false;
@@ -402,6 +441,9 @@ $('ctl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 $('fb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.act;
   if(a==='next')next();else if(a==='q'){clearTimeout(adv);playQ(log[log.length-1].q)}else if(a==='g'){clearTimeout(adv);const r=log[log.length-1];playQ(r.q,r.g.s)}});
 $('lb').addEventListener('click',replay);
+$('dock').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.d,r=log[log.length-1];
+  if(a==='replay')replay();else if(a==='pause')pause();else if(a==='resume')resume();else if(a==='next')next();
+  else if(a==='q'){clearTimeout(adv);playQ(r.q)}else if(a==='g'){clearTimeout(adv);playQ(r.q,r.g.s)}});
 $('pz').addEventListener('click',()=>paused?resume():pause());
 $('rs').addEventListener('click',resume);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
